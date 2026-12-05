@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pastel Calculator</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+  --bg1:#ffe0f0; --bg2:#d9e8ff; --bg3:#e0ffe9;
+  --card:rgba(255,255,255,.55); --text:#4a4560; --muted:#8b85a6;
+  --screen:rgba(255,255,255,.7);
+  --num:#ffffff; --fn:#e4d9ff; --op:#ffd1e3; --eq:#bfeedd; --clr:#ffe3b8;
+  --shadow:rgba(150,130,200,.25);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg1:#2b2140; --bg2:#1f2a44; --bg3:#1d3a3a;
+    --card:rgba(255,255,255,.08); --text:#f1ecff; --muted:#b3acd0;
+    --screen:rgba(0,0,0,.25);
+    --num:#4a4366; --fn:#6b5b95; --op:#a35c80; --eq:#4f8f7a; --clr:#a77d4a;
+    --shadow:rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg1:#2b2140; --bg2:#1f2a44; --bg3:#1d3a3a;
+  --card:rgba(255,255,255,.08); --text:#f1ecff; --muted:#b3acd0;
+  --screen:rgba(0,0,0,.25);
+  --num:#4a4366; --fn:#6b5b95; --op:#a35c80; --eq:#4f8f7a; --clr:#a77d4a;
+  --shadow:rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  font-family:"Poppins","Segoe UI",system-ui,sans-serif;color:var(--text);
+  background:linear-gradient(135deg,var(--bg1),var(--bg2) 55%,var(--bg3));
+  background-color:var(--bg2);
+}
+.calc{
+  width:100%;max-width:340px;padding:20px;border-radius:32px;
+  background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 20px 50px var(--shadow);border:1px solid rgba(255,255,255,.5);
+}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.top button{all:unset;cursor:pointer;font-size:18px;padding:2px 6px}
+.screen{
+  background:var(--screen);border-radius:22px;padding:14px 18px;margin-bottom:18px;
+  text-align:right;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;
+}
+.hist{font-size:14px;color:var(--muted);min-height:20px;word-break:break-all}
+.val{font-size:42px;font-weight:600;line-height:1.2;word-break:break-all;white-space:nowrap;overflow-x:auto}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.keys button{
+  all:unset;box-sizing:border-box;cursor:pointer;text-align:center;
+  height:64px;border-radius:20px;font-size:22px;font-weight:500;color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 14px var(--shadow);transition:transform .12s,box-shadow .12s,filter .12s;
+  user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.keys button:hover{filter:brightness(1.05);transform:translateY(-2px)}
+.keys button:active{transform:translateY(2px) scale(.96);box-shadow:0 2px 6px var(--shadow)}
+.keys button:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
+.num{background:var(--num)} .fn{background:var(--fn)} .op{background:var(--op)}
+.eq{background:var(--eq)} .clr{background:var(--clr)}
+.zero{grid-column:span 2}
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="top"><span>✨ pastel calc</span><button id="theme" aria-label="Toggle theme">🌙</button></div>
+  <div class="screen"><div class="hist" id="hist"></div><div class="val" id="val">0</div></div>
+  <div class="keys" id="keys">
+    <button class="clr" data-k="C">AC</button>
+    <button class="fn" data-k="±">±</button>
+    <button class="fn" data-k="%">%</button>
+    <button class="op" data-k="÷">÷</button>
+    <button class="num" data-k="7">7</button>
+    <button class="num" data-k="8">8</button>
+    <button class="num" data-k="9">9</button>
+    <button class="op" data-k="×">×</button>
+    <button class="num" data-k="4">4</button>
+    <button class="num" data-k="5">5</button>
+    <button class="num" data-k="6">6</button>
+    <button class="op" data-k="−">−</button>
+    <button class="num" data-k="1">1</button>
+    <button class="num" data-k="2">2</button>
+    <button class="num" data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="num zero" data-k="0">0</button>
+    <button class="num" data-k=".">.</button>
+    <button class="eq" data-k="=">=</button>
+  </div>
+</div>
+<script>
+let cur="0", prev=null, op=null, fresh=false;
+const val=document.getElementById("val"), hist=document.getElementById("hist");
+
+function fmt(s){
+  if(s==="Error")return s;
+  if(s.includes("e"))return s;
+  const [i,d]=s.split(".");
+  const n=i.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  return d!==undefined?n+"."+d:n;
+}
+function render(){
+  val.textContent=fmt(cur);
+  val.style.fontSize=cur.length>12?"26px":cur.length>8?"34px":"42px";
+}
+function calc(a,b,o){
+  a=parseFloat(a); b=parseFloat(b);
+  let r = o==="+"?a+b : o==="−"?a-b : o==="×"?a*b : b===0?NaN : a/b;
+  if(!isFinite(r))return "Error";
+  return String(parseFloat(r.toPrecision(12)));
+}
+function press(k){
+  if(cur==="Error" && k!=="C"){cur="0";}
+  if(/^\d$/.test(k)){
+    if(fresh||cur==="0"){cur=k;fresh=false;}
+    else if(cur.replace(/[-.]/g,"").length<15)cur+=k;
+  } else if(k==="."){
+    if(fresh){cur="0.";fresh=false;}
+    else if(!cur.includes("."))cur+=".";
+  } else if(k==="C"){
+    cur="0";prev=null;op=null;fresh=false;hist.textContent="";
+  } else if(k==="±"){
+    if(cur!=="0")cur=cur.startsWith("-")?cur.slice(1):"-"+cur;
+  } else if(k==="%"){
+    cur=String(parseFloat((parseFloat(cur)/100).toPrecision(12)));
+  } else if(k==="⌫"){
+    if(fresh)return;
+    cur=cur.length>1&&!(cur.length===2&&cur[0]==="-")?cur.slice(0,-1):"0";
+  } else if(k==="="){
+    if(op===null||prev===null)return;
+    const expr=prev+" "+op+" "+cur+" =";
+    cur=calc(prev,cur,op);prev=null;op=null;fresh=true;hist.textContent=expr;
+  } else { // operator
+    if(op!==null&&!fresh){cur=calc(prev,cur,op);}
+    prev=cur;op=k;fresh=true;hist.textContent=fmt(prev)+" "+k;
+  }
+  render();
+}
+document.getElementById("keys").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(b)press(b.dataset.k);
+});
+document.addEventListener("keydown",e=>{
+  const m={"*":"×","/":"÷","-":"−","Enter":"=","Escape":"C","Backspace":"⌫",",":"."};
+  let k=m[e.key]||e.key;
+  if(/^[\d.+%=]$/.test(k)||["×","÷","−","C","⌫"].includes(k)){e.preventDefault();press(k);}
+});
+const root=document.documentElement, tbtn=document.getElementById("theme");
+tbtn.addEventListener("click",()=>{
+  const dark=root.dataset.theme==="dark"||(!root.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme=dark?"light":"dark";
+  tbtn.textContent=dark?"🌙":"☀️";
+});
+render();
+</script>
+</body>
+</html>
